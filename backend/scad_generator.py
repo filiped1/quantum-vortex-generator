@@ -981,3 +981,54 @@ def build_propeller_script(
                                              $fn = 24);
         }}
         """)
+
+
+ASSEMBLY_MARKER = "// ---- Assembly: hub + blades"
+
+
+def tubercle_trough_stations(tubercle_frequency: float) -> list:
+    """Span fractions (s) of each tubercle trough, from the LE perturbation
+    tub(s) = amplitude * sin(360 * freq * s) * gate(s) — troughs (local
+    minima) sit at sin(...) = -1, i.e. s = (0.75 + k) / freq. Kept strictly
+    inside the gated/un-winglet-affected span (0.10-0.90) so every marker
+    lands on the same well-behaved geometry the tubercle feature actually
+    perturbs, matching the (s > 0.08) gate and the (s <= 0.9) winglet cutoff
+    in build_bio_vortex_script.
+    """
+    if tubercle_frequency <= 0:
+        return []
+    stations = []
+    k = 0
+    while True:
+        s = (0.75 + k) / tubercle_frequency
+        k += 1
+        if s >= 0.90:
+            break
+        if s > 0.10:
+            stations.append(round(s, 5))
+    return stations
+
+
+def build_vortex_probe_script(bio_script: str, stations: list) -> str:
+    """Strip a bio_vortex script down to its parameter/function preamble
+    (everything before the CSG assembly) and append echo() probes of the
+    SAME blade_pt() used for the real render, at four points per trough
+    station: the leading edge (u=0, suction side), a point toward the TE
+    (u=0.2, giving a chordwise direction), a point one station further out
+    (giving a spanwise direction), and the OPPOSITE face at the LE (u=0,
+    side=-1) — the vector between the two LE faces approximates the local
+    outward surface normal, needed to float the vortex glyph off the blade
+    surface into open space rather than along/inside it. Evaluating blade_pt
+    this way costs no CGAL time — echo() runs at parse time — so this
+    compiles in well under a second and can never drift from the actual
+    rendered geometry (no formula is duplicated in Python).
+    """
+    idx = bio_script.index(ASSEMBLY_MARKER)
+    preamble = bio_script[:idx]
+    probes = []
+    for i, s in enumerate(stations):
+        probes.append(f'echo("PT", {4 * i}, blade_pt({s}, 0, 1));')
+        probes.append(f'echo("PT", {4 * i + 1}, blade_pt({s}, 0.2, 1));')
+        probes.append(f'echo("PT", {4 * i + 2}, blade_pt({min(s + 0.01, 0.99)}, 0, 1));')
+        probes.append(f'echo("PT", {4 * i + 3}, blade_pt({s}, 0, -1));')
+    return preamble + "\n" + "\n".join(probes) + "\n"

@@ -3,7 +3,7 @@ import ControlSidebar from "./components/ControlSidebar.jsx";
 import Viewport from "./components/Viewport.jsx";
 import LoadingOverlay from "./components/LoadingOverlay.jsx";
 import ChatPanel from "./components/ChatPanel.jsx";
-import { generateVortex, stlTriangleCount } from "./lib/api.js";
+import { generateVortex, getVortexMarkers, stlTriangleCount } from "./lib/api.js";
 
 const DEFAULT_PARAMS = {
   cone: {
@@ -91,15 +91,23 @@ export default function App() {
   const [blobUrl, setBlobUrl] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [vortexMarkers, setVortexMarkers] = useState([]);
+  const [showVortexOverlay, setShowVortexOverlay] = useState(false);
   const didAutoGenerate = useRef(false);
 
   const generate = useCallback(async (requestParams) => {
     setIsLoading(true);
     setError(null);
     try {
-      const blob = await generateVortex(requestParams);
+      const [blob, markers] = await Promise.all([
+        generateVortex(requestParams),
+        requestParams.mode === "bio_vortex"
+          ? getVortexMarkers(requestParams)
+          : Promise.resolve([]),
+      ]);
       const buffer = await blob.arrayBuffer();
       setStlBuffer(buffer);
+      setVortexMarkers(markers);
       setBlobUrl((previous) => {
         if (previous) URL.revokeObjectURL(previous);
         return URL.createObjectURL(blob);
@@ -185,10 +193,16 @@ export default function App() {
           onDownload={download}
           isLoading={isLoading}
           hasModel={Boolean(blobUrl)}
+          showVortexOverlay={showVortexOverlay}
+          onToggleVortexOverlay={setShowVortexOverlay}
         />
 
         <section className="viewport-backdrop relative min-w-0 flex-1">
-          <Viewport stlBuffer={stlBuffer} />
+          <Viewport
+            stlBuffer={stlBuffer}
+            vortexMarkers={vortexMarkers}
+            showVortexOverlay={showVortexOverlay}
+          />
           <div className="viewport-vignette pointer-events-none absolute inset-0" />
 
           {error && (

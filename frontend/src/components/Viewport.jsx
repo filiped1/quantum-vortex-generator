@@ -17,11 +17,104 @@ function createPetgMaterial() {
   });
 }
 
+// OpenSCAD is Z-up; the mesh is converted to Three.js' Y-up frame via
+// rotateX(-90deg), which maps (x, y, z) -> (x, z, -y). Vortex markers arrive
+// in the same OpenSCAD frame and need the identical remap (plus, for
+// positions only, the mesh's centering offset) to land on the model.
+function scadToThree([x, y, z]) {
+  return new THREE.Vector3(x, z, -y);
+}
+
+/** Small diagonal-stripe "barber pole" texture: animating its UV offset
+ *  reads as rotation around the tube's axis without touching geometry. */
+let stripeTexture = null;
+function getStripeTexture() {
+  if (stripeTexture) return stripeTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 10;
+  for (let i = -32; i < 64; i += 16) {
+    ctx.beginPath();
+    ctx.moveTo(i, 32);
+    ctx.lineTo(i + 32, 0);
+    ctx.stroke();
+  }
+  stripeTexture = new THREE.CanvasTexture(canvas);
+  stripeTexture.wrapS = stripeTexture.wrapT = THREE.RepeatWrapping;
+  stripeTexture.repeat.set(3, 1);
+  return stripeTexture;
+}
+
+/** One counter-rotating vortex-pair glyph: two short helical tubes bent
+ *  around the marker's chord direction, offset either side along the span
+ *  direction, spinning in opposite senses (barber-pole texture scroll). */
+function buildVortexGlyph(marker) {
+  const chordDir = scadToThree(marker.chordDir).normalize();
+  const spanDir = scadToThree(marker.spanDir).normalize();
+  const normalDir = scadToThree(marker.normalDir).normalize();
+  // Float the whole glyph off the blade surface along the true outward
+  // normal (from the probed opposite-face point) — building it straight
+  // along chordDir alone left it running flush along/inside the solid
+  // blade, invisible behind the opaque mesh from almost every angle.
+  const origin = scadToThree(marker.position).add(normalDir.clone().multiplyScalar(3.5));
+
+  const group = new THREE.Group();
+  const tubes = [];
+  const radius = 2;
+  const length = 16;
+  const turns = 2.2;
+  const segments = 24;
+  const spanOffset = 4.2;
+
+  [-1, 1].forEach((sign) => {
+    const points = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const angle = sign * turns * t * Math.PI * 2;
+      const along = chordDir.clone().multiplyScalar(t * length);
+      const out = spanDir.clone().multiplyScalar(Math.cos(angle) * radius);
+      const up = normalDir.clone().multiplyScalar(Math.sin(angle) * radius);
+      points.push(
+        origin
+          .clone()
+          .add(spanDir.clone().multiplyScalar(sign * spanOffset))
+          .add(along)
+          .add(out)
+          .add(up)
+      );
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    const geometry = new THREE.TubeGeometry(curve, segments, 0.8, 6, false);
+    const material = new THREE.MeshBasicMaterial({
+      map: getStripeTexture(),
+      color: sign > 0 ? 0x4de3ff : 0xff5ec8,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      depthTest: false,
+    });
+    material.map = material.map.clone();
+    material.map.needsUpdate = true;
+    const mesh = new THREE.Mesh(geometry, material);
+    // Schematic overlay, not physical geometry — always draw on top of the
+    // opaque blade so it reads clearly regardless of viewing angle.
+    mesh.renderOrder = 10;
+    group.add(mesh);
+    tubes.push({ mesh, sign });
+  });
+
+  return { group, tubes };
+}
+
 /**
  * Interactive WebGL viewport. Owns the Three.js scene; re-parses and swaps
  * the mesh whenever `stlBuffer` (an ArrayBuffer of binary STL) changes.
  */
-export default function Viewport({ stlBuffer }) {
+export default function Viewport({ stlBuffer, vortexMarkers = [], showVortexOverlay = false }) {
   const containerRef = useRef(null);
   const sceneApi = useRef(null);
 
@@ -71,14 +164,24 @@ export default function Viewport({ stlBuffer }) {
     grid.material.opacity = 0.5;
     scene.add(grid);
 
+    const vortexGroup = new THREE.Group();
+    scene.add(vortexGroup);
+
     // Cap at ~30fps: plenty for orbiting a static model, and it keeps the
     // viewer from starving the CPU-bound OpenSCAD compile on laptops.
     const frameInterval = 1000 / 30;
     let lastFrame = 0;
     renderer.setAnimationLoop((time) => {
       if (time - lastFrame < frameInterval) return;
+      const dt = lastFrame ? time - lastFrame : frameInterval;
       lastFrame = time;
       controls.update();
+      // Barber-pole scroll on each vortex tube's stripe texture — opposite
+      // sign per pair member reads as the two vortices spinning opposite
+      // ways, without touching geometry every frame.
+      for (const { mesh, sign } of sceneApi.current?.vortexTubes ?? []) {
+        mesh.material.map.offset.x += sign * dt * 0.0022;
+      }
       renderer.render(scene, camera);
     });
 
@@ -91,7 +194,12 @@ export default function Viewport({ stlBuffer }) {
     });
     resizeObserver.observe(container);
 
-    sceneApi.current = { scene, camera, controls, renderer, mesh: null, hasFit: false };
+    sceneApi.current = {
+      scene, camera, controls, renderer, vortexGroup,
+      mesh: null, hasFit: false,
+      meshOffset: new THREE.Vector3(),
+      vortexTubes: [],
+    };
 
     return () => {
       resizeObserver.disconnect();
@@ -100,6 +208,11 @@ export default function Viewport({ stlBuffer }) {
       if (sceneApi.current.mesh) {
         sceneApi.current.mesh.geometry.dispose();
         sceneApi.current.mesh.material.dispose();
+      }
+      for (const { mesh } of sceneApi.current.vortexTubes) {
+        mesh.geometry.dispose();
+        mesh.material.map.dispose();
+        mesh.material.dispose();
       }
       grid.geometry.dispose();
       grid.material.dispose();
@@ -123,13 +236,17 @@ export default function Viewport({ stlBuffer }) {
     geometry.rotateX(-Math.PI / 2); // OpenSCAD is Z-up, Three.js is Y-up.
     geometry.computeBoundingBox();
     const box = geometry.boundingBox;
-    // Center on the axis, base resting on the grid plane.
-    geometry.translate(
+    // Center on the axis, base resting on the grid plane. Saved on the API
+    // so vortex markers (computed in the same post-rotation frame) can be
+    // translated to match.
+    const offset = new THREE.Vector3(
       -(box.min.x + box.max.x) / 2,
       -box.min.y,
       -(box.min.z + box.max.z) / 2
     );
+    geometry.translate(offset.x, offset.y, offset.z);
     geometry.computeBoundingBox();
+    api.meshOffset = offset;
 
     const mesh = new THREE.Mesh(geometry, createPetgMaterial());
     if (api.mesh) {
@@ -151,6 +268,29 @@ export default function Viewport({ stlBuffer }) {
       api.hasFit = true;
     }
   }, [stlBuffer]);
+
+  // Rebuild the vortex-pair overlay whenever markers or the toggle change.
+  useEffect(() => {
+    const api = sceneApi.current;
+    if (!api) return;
+
+    for (const { mesh } of api.vortexTubes) {
+      api.vortexGroup.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.map.dispose();
+      mesh.material.dispose();
+    }
+    api.vortexTubes = [];
+
+    if (!showVortexOverlay || vortexMarkers.length === 0) return;
+
+    for (const marker of vortexMarkers) {
+      const { group, tubes } = buildVortexGlyph(marker);
+      group.position.copy(api.meshOffset);
+      api.vortexGroup.add(group);
+      api.vortexTubes.push(...tubes);
+    }
+  }, [vortexMarkers, showVortexOverlay]);
 
   return <div ref={containerRef} className="absolute inset-0" />;
 }

@@ -4,7 +4,9 @@ Receives geometry parameters, generates an OpenSCAD script, compiles it to a
 3D-printable STL with the local OpenSCAD CLI, and streams the STL back.
 """
 
+import math
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -21,18 +23,30 @@ from scad_generator import (
     build_bio_vortex_script,
     build_propeller_script,
     build_scad_script,
+    build_vortex_probe_script,
+    tubercle_trough_stations,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "output"
 SCAD_FILE = OUTPUT_DIR / "vortex_output.scad"
 STL_FILE = OUTPUT_DIR / "vortex_output.stl"
+PROBE_SCAD_FILE = OUTPUT_DIR / "vortex_probe.scad"
+PROBE_STL_FILE = OUTPUT_DIR / "vortex_probe.stl"
+ECHO_RE = re.compile(r'ECHO: "PT", (\d+), \[([^\]]+)\]')
 
 OPENSCAD_TIMEOUT_SECONDS = 280  # riblet meshes are denser; nginx allows 300
 
 # OpenSCAD renders are CPU-bound and write to fixed output paths, so requests
 # are serialized to keep concurrent regenerations from clobbering each other.
 _render_lock = threading.Lock()
+# Vortex-marker probes are echo()-only (no CGAL) and finish in well under a
+# second — a separate lock keeps them from queuing behind a slow multi-minute
+# STL render on the same _render_lock (they write to their own file paths, so
+# there's no collision risk sharing the lock with /api/generate; the only
+# reason for a lock at all is serializing concurrent probe requests against
+# each other).
+_probe_lock = threading.Lock()
 
 app = FastAPI(title="Quantum Vortex Generator API")
 app.include_router(assistant_router)
@@ -244,6 +258,111 @@ def generate(params: GenerateParams) -> FileResponse:
         media_type="model/stl",
         filename=filename,
     )
+
+
+def _rotate_z(point: list, degrees: float) -> list:
+    x, y, z = point
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return [x * c - y * s, x * s + y * c, z]
+
+
+def _normalize(vec: list) -> list:
+    length = math.sqrt(sum(c * c for c in vec)) or 1.0
+    return [c / length for c in vec]
+
+
+@app.post("/api/vortex_markers")
+def vortex_markers(params: GenerateParams) -> dict:
+    """Schematic marker positions for the counter-rotating streamwise vortex
+    pairs shed by each leading-edge tubercle trough (Fish & Battle 1995 /
+    Miklosovic 2004 mechanism) — illustrative overlay data for the viewport,
+    NOT a CFD simulation. Positions come from echo()-probing the exact same
+    blade_pt() used for the real render (see build_vortex_probe_script), so
+    they can never drift from the actual geometry.
+    """
+    if params.mode != "bio_vortex" or params.tubercle_amplitude <= 0:
+        return {"markers": []}
+
+    stations = tubercle_trough_stations(params.tubercle_frequency)
+    if not stations:
+        return {"markers": []}
+
+    openscad = find_openscad()
+    script = build_bio_vortex_script(
+        tubercle_amplitude=params.tubercle_amplitude,
+        tubercle_frequency=params.tubercle_frequency,
+        winglet_intensity=params.winglet_intensity,
+        diameter=params.diameter,
+        pitch=params.pitch,
+        blade_count=params.blade_count,
+        rake_angle=params.rake_angle,
+        cupping_intensity=params.cupping_intensity,
+        le_bulge=params.le_bulge,
+        hub_motor_diameter=params.hub_motor_diameter,
+        hub_nut_diameter=params.hub_nut_diameter,
+        hub_length=params.hub_length,
+        bore_large_diameter=params.bore_large_diameter,
+        bore_small_diameter=params.bore_small_diameter,
+        tail_cone_length=params.tail_cone_length,
+        tail_cone_end_diameter=params.tail_cone_end_diameter,
+        keyway_width=params.keyway_width,
+        keyway_depth=params.keyway_depth,
+        vent_channel_diameter=params.vent_channel_diameter,
+        riblet_depth=params.riblet_depth,
+        riblet_count=params.riblet_count,
+        coning_angle=params.coning_angle,
+        transition_diameter=params.transition_diameter,
+        transition_length=params.transition_length,
+        socket_width=params.socket_width,
+        socket_depth=params.socket_depth,
+    )
+    probe_script = build_vortex_probe_script(script, stations)
+
+    with _probe_lock:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        PROBE_SCAD_FILE.write_text(probe_script, encoding="utf-8")
+        try:
+            result = subprocess.run(
+                [openscad, "-o", str(PROBE_STL_FILE), str(PROBE_SCAD_FILE)],
+                capture_output=True, text=True, timeout=15,
+            )
+        except subprocess.TimeoutExpired:
+            raise HTTPException(
+                status_code=504,
+                detail="Vortex marker probe timed out.",
+            )
+
+    points: dict[int, list] = {}
+    for match in ECHO_RE.finditer(result.stdout + result.stderr):
+        i = int(match.group(1))
+        points[i] = [float(v) for v in match.group(2).split(",")]
+    if len(points) != 4 * len(stations):
+        raise HTTPException(
+            status_code=500,
+            detail="Vortex probe compile produced incomplete output.",
+        )
+
+    markers = []
+    for k in range(params.blade_count):
+        blade_angle = k * 360 / params.blade_count
+        for i in range(len(stations)):
+            le = _rotate_z(points[4 * i], blade_angle)
+            toward_te = _rotate_z(points[4 * i + 1], blade_angle)
+            spanwise = _rotate_z(points[4 * i + 2], blade_angle)
+            opposite_face = _rotate_z(points[4 * i + 3], blade_angle)
+            chord_dir = _normalize([b - a for a, b in zip(le, toward_te)])
+            span_dir = _normalize([b - a for a, b in zip(le, spanwise)])
+            # Vector between the two LE faces approximates the local
+            # outward surface normal — needed so the frontend can float the
+            # glyph off the blade surface instead of along/inside it.
+            normal_dir = _normalize([b - a for a, b in zip(opposite_face, le)])
+            markers.append({
+                "position": le,
+                "chordDir": chord_dir,
+                "spanDir": span_dir,
+                "normalDir": normal_dir,
+            })
+    return {"markers": markers}
 
 
 if __name__ == "__main__":

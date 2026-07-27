@@ -222,7 +222,7 @@ function PropellerControls({ params, set }) {
 
 /** BIO_VORTEX extras: humpback tubercles on the leading edge and the
  *  Nautilus vortex-capturing winglet at the tip. */
-function BioControls({ params, set }) {
+function BioControls({ params, set, showVortexOverlay, onToggleVortexOverlay }) {
   return (
     <div className="space-y-6 border-t border-[var(--line)] pt-5">
       <div>
@@ -287,6 +287,25 @@ function BioControls({ params, set }) {
         step={1}
         onChange={set("riblet_count")}
       />
+
+      <label className="flex cursor-pointer items-start gap-2.5 border-t border-[var(--line)] pt-4">
+        <input
+          type="checkbox"
+          checked={showVortexOverlay}
+          onChange={(e) => onToggleVortexOverlay(e.target.checked)}
+          disabled={!params.tubercle_amplitude}
+          className="mt-0.5 h-3.5 w-3.5 cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed"
+        />
+        <span>
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink)]">
+            Show vortex illustration
+          </span>
+          <span className="mt-0.5 block text-[10px] leading-snug text-[var(--ink-dim)] opacity-70">
+            Schematic counter-rotating pairs at each tubercle trough (Fish &amp;
+            Battle mechanism) — illustrative, not a CFD simulation.
+          </span>
+        </span>
+      </label>
     </div>
   );
 }
@@ -426,6 +445,8 @@ export default function ControlSidebar({
   onDownload,
   isLoading,
   hasModel,
+  showVortexOverlay,
+  onToggleVortexOverlay,
 }) {
   const set = (key) => (value) => onChange({ ...params, [key]: value });
 
@@ -464,7 +485,14 @@ export default function ControlSidebar({
         ) : (
           <PropellerControls params={params} set={set} />
         )}
-        {mode === "bio_vortex" && <BioControls params={params} set={set} />}
+        {mode === "bio_vortex" && (
+          <BioControls
+            params={params}
+            set={set}
+            showVortexOverlay={showVortexOverlay}
+            onToggleVortexOverlay={onToggleVortexOverlay}
+          />
+        )}
         <MountControls mode={mode} params={params} set={set} />
       </div>
 

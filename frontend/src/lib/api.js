@@ -29,6 +29,24 @@ export async function generateVortex(params) {
 }
 
 /**
+ * Fetch schematic leading-edge vortex-pair marker positions for the Bio
+ * Vortex tubercle overlay (illustrative, not a CFD result — see backend
+ * /api/vortex_markers docstring). Resolves to an array of
+ * { position, chordDir, spanDir }, empty outside bio_vortex mode / when
+ * tubercles are off.
+ */
+export async function getVortexMarkers(params) {
+  const response = await fetch(`${API_BASE}/api/vortex_markers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!response.ok) return [];
+  const data = await response.json();
+  return data.markers ?? [];
+}
+
+/**
  * Ask the design assistant. Sends chat history plus current design state;
  * resolves to { reply, params|null, mode|null }.
  */
