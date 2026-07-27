@@ -905,15 +905,19 @@ def build_propeller_script(
         // ---- Motor adapter cone (forward/inboard end) ----
         // Fairs the hub's forward face out to a wider motor-body diameter
         // over motor_cone_length, mm-for-mm at the hub end (no gap/step) so
-        // the union shares real volume. Profile is EXPONENTIAL rather than
-        // a straight frustum: growth is front-loaded right off the hub then
-        // eases into the flat motor-facing disk, instead of a linear taper.
-        // motor_cone_length = 0 disables (no mount-geometry change).
+        // the union shares real volume. Profile is a GROWING exponential
+        // (not the saturating form) so the derivative is SMALL at the hub
+        // (u=0) — a near-vertical tangent that continues the hub's own
+        // cylindrical wall with no visible kink — and LARGEST near the
+        // motor end (u=1), flaring more aggressively right before the flat
+        // motor-facing disk, like a bell-mouth/fillet. A saturating curve
+        // does the opposite (steepest right at the hub), producing a
+        // goblet/vase look instead. motor_cone_length = 0 disables.
         MOTOR_CONE_K     = 2.2;   // curvature; 0 would be linear, higher
-                                  // front-loads growth closer to the hub
+                                  // pushes more growth toward the motor end
         MOTOR_CONE_STEPS = 16;
         function motor_cone_r(u) =
-            let (f = (1 - exp(-MOTOR_CONE_K * u)) / (1 - exp(-MOTOR_CONE_K)))
+            let (f = (exp(MOTOR_CONE_K * u) - 1) / (exp(MOTOR_CONE_K) - 1))
             hub_r_fwd + (motor_cone_diameter / 2 - hub_r_fwd) * f;
 
         module motor_cone() {{
