@@ -1003,6 +1003,21 @@ def build_propeller_script(
                     faces = [[0, 1, 2, 3], [7, 6, 5, 4], [4, 5, 1, 0],
                              [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3]],
                     convexity = 2);
+            // Keyway continues straight through the motor cone's plain
+            // bore extension (constant radius there, no taper) — without
+            // this the channel dead-ends at hub_top and the prop can't be
+            // slid on past the adapter cone onto a keyed shaft. 1mm
+            // overlap with the segment above for a clean union.
+            if (keyway_width > 0 && keyway_depth > 0 && motor_cone_length > 0
+                && bore_large_diameter > 0)
+                translate([0, 0, hub_top])
+                    linear_extrude(height = motor_cone_length + 1)
+                        polygon([
+                            [0, -keyway_width / 2],
+                            [bore_large_diameter / 2 + keyway_depth, -keyway_width / 2],
+                            [bore_large_diameter / 2 + keyway_depth, keyway_width / 2],
+                            [0, keyway_width / 2]
+                        ]);
             // Launch-ventilation channels: one straight duct per blade,
             // inlet on the forward hub face, angled down and outward to
             // exit through the hub wall in the gap behind each blade
