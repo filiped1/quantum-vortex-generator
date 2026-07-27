@@ -280,8 +280,16 @@ function beta_eff(s) =
     )
 
     swap(
-        """         bump  = le_extra(s) * (1 - u))
-    [r * cos(theta), r * sin(theta) - bump, zpos];""",
+        """         bump  = le_extra(s) * (1 - u),
+         // Coning (third rotation generator, about the tangential
+         // axis): rigid rotation of the station about the hub hinge
+         // at r = hub_inner, in the (radial, axial) plane. theta
+         // (the azimuthal wrap) is unaffected — the rotation moves
+         // the point within its own radial half-plane only.
+         d      = r - hub_inner,
+         r_cone = hub_inner + d * cos(coning_angle),
+         z_cone = zpos + d * sin(coning_angle))
+    [r_cone * cos(theta), r_cone * sin(theta) - bump, z_cone];""",
         """         // Humpback tubercles: sinusoidal LE perturbation along
          // the span, gated off the root so the hub joint stays clean.
          tub   = tubercle_amplitude
@@ -295,9 +303,14 @@ function beta_eff(s) =
          wf    = s <= 0.9 ? 0 : pow((s - 0.9) / 0.1, 1.8),
          wa    = winglet_intensity * wf,
          wlen  = 0.12 * R * (0.3 + 0.7 * u),
-         rw    = r - (1 - cos(wa)) * wlen)
-    [rw * cos(theta), rw * sin(theta) - bump,
-     zpos - sin(wa) * wlen];""",
+         rw    = r - (1 - cos(wa)) * wlen,
+         zw    = zpos - sin(wa) * wlen,
+         // Coning, applied after the winglet bend so it tilts the
+         // whole (already-winglet-bent) blade about the hub hinge.
+         d      = rw - hub_inner,
+         r_cone = hub_inner + d * cos(coning_angle),
+         z_cone = zw + d * sin(coning_angle))
+    [r_cone * cos(theta), r_cone * sin(theta) - bump, z_cone];""",
     )
 
     swap(
@@ -467,6 +480,7 @@ def build_propeller_script(
     vent_channel_diameter: float = 0,
     riblet_depth: float = 0,
     riblet_count: float = 0,
+    coning_angle: float = 0,
 ) -> str:
     belly_table = _belly_table(
         diameter=diameter, pitch=pitch, blade_count=blade_count,
@@ -519,6 +533,11 @@ def build_propeller_script(
         vent_channel_diameter = {vent_channel_diameter};
         riblet_depth = {riblet_depth};
         riblet_count = {riblet_count};
+        // Coning: rigid rotation of the whole blade about the tangential
+        // axis at the hub hinge (r = hub_inner), tilting it out of the
+        // rotation plane like helicopter-rotor coning/dihedral. Deg,
+        // positive = tips flex toward the shaft-entry (top) side.
+        coning_angle = {coning_angle};
 
         // ---- Derived dimensions ----
         // Hub radii come straight from the measured cone, clamped so the
@@ -788,8 +807,16 @@ def build_propeller_script(
                  // chord-, radial- and theta-based bellies. Full at the LE,
                  // linear fade to zero at the TE keeps the chop line put
                  // and the surface fold-free.
-                 bump  = le_extra(s) * (1 - u))
-            [r * cos(theta), r * sin(theta) - bump, zpos];
+                 bump  = le_extra(s) * (1 - u),
+                 // Coning (third rotation generator, about the tangential
+                 // axis): rigid rotation of the station about the hub hinge
+                 // at r = hub_inner, in the (radial, axial) plane. theta
+                 // (the azimuthal wrap) is unaffected — the rotation moves
+                 // the point within its own radial half-plane only.
+                 d      = r - hub_inner,
+                 r_cone = hub_inner + d * cos(coning_angle),
+                 z_cone = zpos + d * sin(coning_angle))
+            [r_cone * cos(theta), r_cone * sin(theta) - bump, z_cone];
 
         // One closed vertex ring: suction face LE -> TE, then pressure face
         // TE -> LE. The two TE points stay a full thickness apart, producing

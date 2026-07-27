@@ -89,6 +89,9 @@ class GenerateParams(BaseModel):
     # keyway channel in the tapered bore for the drive adapter key
     keyway_width: float = Field(default=5, ge=0, le=20)
     keyway_depth: float = Field(default=2, ge=0, le=8)
+    # rigid coning/dihedral about the hub hinge (both prop modes); bounded
+    # tight — large angles fold the tip back toward neighbouring blades
+    coning_angle: float = Field(default=0, ge=-15, le=15)
 
     # -- bio_vortex mode --
     tubercle_amplitude: float = Field(default=3, ge=0, le=10)
@@ -169,6 +172,7 @@ def generate(params: GenerateParams) -> FileResponse:
             vent_channel_diameter=params.vent_channel_diameter,
             riblet_depth=params.riblet_depth,
             riblet_count=params.riblet_count,
+            coning_angle=params.coning_angle,
             **mount_kwargs,
         )
         filename = "bio_vortex.stl"
@@ -192,6 +196,7 @@ def generate(params: GenerateParams) -> FileResponse:
             vent_channel_diameter=params.vent_channel_diameter,
             riblet_depth=params.riblet_depth,
             riblet_count=params.riblet_count,
+            coning_angle=params.coning_angle,
             **mount_kwargs,
         )
         filename = "cleaver_propeller.stl"

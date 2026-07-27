@@ -207,6 +207,15 @@ function PropellerControls({ params, set }) {
         step={0.05}
         onChange={set("cupping_intensity")}
       />
+      <SliderField
+        label="Coning angle"
+        unit="deg"
+        value={params.coning_angle}
+        min={-15}
+        max={15}
+        step={0.5}
+        onChange={set("coning_angle")}
+      />
     </>
   );
 }

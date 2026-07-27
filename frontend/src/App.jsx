@@ -41,6 +41,7 @@ const DEFAULT_PARAMS = {
     tail_cone_end_diameter: 0,
     keyway_width: 5,
     keyway_depth: 2,
+    coning_angle: 0,
   },
   // Biomimetic implosion propeller: Cleaver base + Fibonacci twist,
   // LE tubercles, Nautilus winglets, Schauberger hyperbolic hub.
@@ -64,6 +65,7 @@ const DEFAULT_PARAMS = {
     tail_cone_end_diameter: 0,
     keyway_width: 5,
     keyway_depth: 2,
+    coning_angle: 0,
     tubercle_amplitude: 3,
     tubercle_frequency: 6,
     winglet_intensity: 25,
