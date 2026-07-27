@@ -481,6 +481,8 @@ def build_propeller_script(
     riblet_depth: float = 0,
     riblet_count: float = 0,
     coning_angle: float = 0,
+    motor_cone_diameter: float = 0,
+    motor_cone_length: float = 0,
 ) -> str:
     belly_table = _belly_table(
         diameter=diameter, pitch=pitch, blade_count=blade_count,
@@ -538,6 +540,11 @@ def build_propeller_script(
         // rotation plane like helicopter-rotor coning/dihedral. Deg,
         // positive = tips flex toward the shaft-entry (top) side.
         coning_angle = {coning_angle};
+        // Motor adapter cone at the forward/inboard end: exponential taper
+        // from the hub's own forward radius out to a motor-body diameter
+        // over motor_cone_length, mm. 0 length disables.
+        motor_cone_diameter = {motor_cone_diameter};
+        motor_cone_length   = {motor_cone_length};
 
         // ---- Derived dimensions ----
         // Hub radii come straight from the measured cone, clamped so the
@@ -895,6 +902,31 @@ def build_propeller_script(
                 ]);
         }}
 
+        // ---- Motor adapter cone (forward/inboard end) ----
+        // Fairs the hub's forward face out to a wider motor-body diameter
+        // over motor_cone_length, mm-for-mm at the hub end (no gap/step) so
+        // the union shares real volume. Profile is EXPONENTIAL rather than
+        // a straight frustum: growth is front-loaded right off the hub then
+        // eases into the flat motor-facing disk, instead of a linear taper.
+        // motor_cone_length = 0 disables (no mount-geometry change).
+        MOTOR_CONE_K     = 2.2;   // curvature; 0 would be linear, higher
+                                  // front-loads growth closer to the hub
+        MOTOR_CONE_STEPS = 16;
+        function motor_cone_r(u) =
+            let (f = (1 - exp(-MOTOR_CONE_K * u)) / (1 - exp(-MOTOR_CONE_K)))
+            hub_r_fwd + (motor_cone_diameter / 2 - hub_r_fwd) * f;
+
+        module motor_cone() {{
+            rotate_extrude()
+                polygon(concat(
+                    [[0, hub_top]],
+                    [for (i = [0 : MOTOR_CONE_STEPS])
+                        [motor_cone_r(i / MOTOR_CONE_STEPS),
+                         hub_top + i * motor_cone_length / MOTOR_CONE_STEPS]],
+                    [[0, hub_top + motor_cone_length]]
+                ));
+        }}
+
         // ---- Mount geometry ----
         // The transition boss attaches under the hub (the model's base) and
         // sinks past the bottom chamfer so the union shares real volume.
@@ -919,6 +951,8 @@ def build_propeller_script(
                         blade();
                 if (tail_cone_length > 0)
                     tail_cone();
+                if (motor_cone_length > 0)
+                    motor_cone();
                 if (transition_diameter > 0 && transition_length > 0)
                     translate([0, 0, mount_base_z])
                         cylinder(d = transition_diameter,
@@ -937,6 +971,14 @@ def build_propeller_script(
                     cylinder(d1 = max(0.1, bore_small_diameter - rate * ext),
                              d2 = bore_large_diameter + rate * ext,
                              h  = span + 2 * ext, $fn = 60);
+            // Shaft channel continues straight (same diameter as the bore's
+            // forward end) through the motor cone, so the adapter doesn't
+            // block the shaft — its OUTER profile is exponential, the bore
+            // through it stays a plain cylinder.
+            if (motor_cone_length > 0 && bore_large_diameter > 0)
+                translate([0, 0, hub_top])
+                    cylinder(d = bore_large_diameter, h = motor_cone_length + 2,
+                             $fn = 60);
             // Keyway: an 8-vertex wedge prism whose outer face tracks the
             // bore taper at constant keyway_depth, so the channel is a
             // uniform 2mm (default) notch in the bore wall end to end.

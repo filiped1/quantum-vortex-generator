@@ -86,6 +86,11 @@ Propeller parameter guide (defaults = the user's reference KKK prop):
   helicopter-rotor coning. Positive tilts tips toward the shaft-entry side.
   Keep small (a few deg); large values fold the tip toward neighbouring
   blades and the mesh union can fail.
+- motor_cone_diameter / motor_cone_length (mm, ref 0/0, 0 disables): an
+  exponential adapter cone at the forward/inboard end, fairing the hub's own
+  forward radius out to a motor-body diameter over motor_cone_length. The
+  shaft bore continues straight through it. Purely additive geometry at the
+  shaft-entry end — unrelated to the tail_cone (which is aft/exhaust side).
 
 Cone parameter guide: num_fins (Fibonacci 3/5/8), height, base_radius,
 fin_thickness, fin_height, max_twist (log-spiral), clockwise,
@@ -138,6 +143,8 @@ PARAM_TOOL = {
             "keyway_width": {"type": "number", "description": "Keyway width in the bore, mm (0 = off)."},
             "keyway_depth": {"type": "number", "description": "Keyway depth, mm (0 = off)."},
             "coning_angle": {"type": "number", "description": "Rigid coning/dihedral about the hub hinge, deg (-15 to 15, 0 = off)."},
+            "motor_cone_diameter": {"type": "number", "description": "Motor adapter cone diameter at the motor-facing end, mm (0 = off)."},
+            "motor_cone_length": {"type": "number", "description": "Motor adapter cone length from the hub's forward face, mm (0 = off)."},
             # cone
             "num_fins": {"type": "integer", "description": "Cone fins (3/5/8)."},
             "height": {"type": "number", "description": "Cone height, mm (40-300)."},

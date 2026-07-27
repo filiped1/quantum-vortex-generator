@@ -216,6 +216,24 @@ function PropellerControls({ params, set }) {
         step={0.5}
         onChange={set("coning_angle")}
       />
+      <SliderField
+        label="Motor cone Ø"
+        unit="mm"
+        value={params.motor_cone_diameter}
+        min={0}
+        max={100}
+        step={1}
+        onChange={set("motor_cone_diameter")}
+      />
+      <SliderField
+        label="Motor cone length"
+        unit="mm"
+        value={params.motor_cone_length}
+        min={0}
+        max={100}
+        step={1}
+        onChange={set("motor_cone_length")}
+      />
     </>
   );
 }

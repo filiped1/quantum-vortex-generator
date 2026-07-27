@@ -106,6 +106,11 @@ class GenerateParams(BaseModel):
     # rigid coning/dihedral about the hub hinge (both prop modes); bounded
     # tight — large angles fold the tip back toward neighbouring blades
     coning_angle: float = Field(default=0, ge=-15, le=15)
+    # motor adapter cone at the forward/inboard end, exponential taper from
+    # the hub's own forward radius to a motor-body diameter (both prop
+    # modes); 0 length disables
+    motor_cone_diameter: float = Field(default=0, ge=0, le=150)
+    motor_cone_length: float = Field(default=0, ge=0, le=150)
 
     # -- bio_vortex mode --
     tubercle_amplitude: float = Field(default=3, ge=0, le=10)
@@ -187,6 +192,8 @@ def generate(params: GenerateParams) -> FileResponse:
             riblet_depth=params.riblet_depth,
             riblet_count=params.riblet_count,
             coning_angle=params.coning_angle,
+            motor_cone_diameter=params.motor_cone_diameter,
+            motor_cone_length=params.motor_cone_length,
             **mount_kwargs,
         )
         filename = "bio_vortex.stl"
@@ -211,6 +218,8 @@ def generate(params: GenerateParams) -> FileResponse:
             riblet_depth=params.riblet_depth,
             riblet_count=params.riblet_count,
             coning_angle=params.coning_angle,
+            motor_cone_diameter=params.motor_cone_diameter,
+            motor_cone_length=params.motor_cone_length,
             **mount_kwargs,
         )
         filename = "cleaver_propeller.stl"
@@ -311,6 +320,8 @@ def vortex_markers(params: GenerateParams) -> dict:
         riblet_depth=params.riblet_depth,
         riblet_count=params.riblet_count,
         coning_angle=params.coning_angle,
+        motor_cone_diameter=params.motor_cone_diameter,
+        motor_cone_length=params.motor_cone_length,
         transition_diameter=params.transition_diameter,
         transition_length=params.transition_length,
         socket_width=params.socket_width,
