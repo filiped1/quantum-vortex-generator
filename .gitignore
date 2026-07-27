@@ -1,0 +1,12 @@
+node_modules/
+.venv/
+__pycache__/
+backend/output/
+dist/
+
+# secrets
+.env
+backend/.env
+
+# deploy artifact (regenerated for scp)
+vortex_projekt.zip

@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+:root {
+  --bg-0: #06080c;
+  --bg-1: #0a0e15;
+  --panel: #0d121b;
+  --panel-2: #111826;
+  --line: rgba(122, 152, 190, 0.14);
+  --line-bright: rgba(122, 178, 235, 0.35);
+  --ink: #93a1b8;
+  --ink-dim: #5c6b82;
+  --ink-bright: #e9f1fb;
+  --accent: #45b8ff;
+  --accent-deep: #1f6fd8;
+  --accent-glow: rgba(69, 184, 255, 0.45);
+  --danger: #ff6b5e;
+  --font-display: "Chakra Petch", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "Consolas", monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-0);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Scrollbar ---------- */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(122, 152, 190, 0.2);
+  border-radius: 4px;
+}
+
+/* ---------- Blueprint viewport backdrop ---------- */
+.viewport-backdrop {
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 42%, rgba(31, 111, 216, 0.14), transparent 65%),
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px),
+    linear-gradient(rgba(122, 152, 190, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(122, 152, 190, 0.05) 1px, transparent 1px),
+    var(--bg-1);
+  background-size:
+    100% 100%,
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px,
+    100% 100%;
+}
+
+.viewport-vignette {
+  background: radial-gradient(ellipse 110% 95% at 50% 50%, transparent 55%, rgba(3, 5, 8, 0.75) 100%);
+}
+
+/* ---------- Range sliders ---------- */
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) var(--fill, 50%),
+    rgba(122, 152, 190, 0.22) var(--fill, 50%)
+  );
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6px;
+  width: 6px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--ink-bright);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 14px var(--accent-glow);
+  transform: scaleY(1.15);
+}
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: rgba(122, 152, 190, 0.22);
+}
+input[type="range"]::-moz-range-progress {
+  height: 2px;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 6px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--ink-bright);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* ---------- Select ---------- */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2345b8ff' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+/* ---------- Loading overlay ---------- */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes pulse-dim {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.overlay-enter {
+  animation: overlay-in 0.25s ease both;
+}
+.ring-outer {
+  animation: spin 3.2s linear infinite;
+}
+.ring-inner {
+  animation: spin-rev 2.1s linear infinite;
+}
+.blink {
+  animation: pulse-dim 1.4s ease-in-out infinite;
+}
+
+/* ---------- Entry animation ---------- */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise-in {
+  animation: rise-in 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* ---------- Status LED ---------- */
+.led {
+  box-shadow: 0 0 6px currentColor;
+}

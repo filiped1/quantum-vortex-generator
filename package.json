@@ -1,0 +1,14 @@
+{
+  "name": "quantum-vortex-generator",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Parametric vortex nose-cone generator: FastAPI + OpenSCAD backend, React + Three.js frontend",
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,cyan \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "backend\\.venv\\Scripts\\python.exe -m uvicorn app:app --host 0.0.0.0 --port 8000 --app-dir backend --reload",
+    "dev:frontend": "npm run dev --prefix frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

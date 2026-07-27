@@ -1,0 +1,33 @@
+services:
+  backend:
+    build: ./backend
+    container_name: qvg-backend
+    restart: unless-stopped
+    # Values come from a .env file next to this compose file on the server.
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CHAT_TOKEN=${CHAT_TOKEN:-}
+    # Not published to the host: only reachable from the frontend proxy
+    # over the internal network. Uncomment to expose the API directly.
+    # ports:
+    #   - "8000:8000"
+    expose:
+      - "8000"
+    networks:
+      - vortex-net
+
+  frontend:
+    build: ./frontend
+    container_name: qvg-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - vortex-net
+
+networks:
+  vortex-net:
+    driver: bridge
