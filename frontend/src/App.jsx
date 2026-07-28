@@ -77,12 +77,22 @@ const DEFAULT_PARAMS = {
     riblet_depth: 0.35,
     riblet_count: 12,
   },
+  // Parametric snap-fit enclosure: box + lid with click-together bumps.
+  box: {
+    box_width: 80,
+    box_length: 60,
+    box_height: 40,
+    wall_thickness: 2.4,
+    corner_radius: 5,
+    lid_height: 3,
+  },
 };
 
 const STL_FILENAMES = {
   cone: "quantum_vortex.stl",
   propeller: "cleaver_propeller.stl",
   bio_vortex: "bio_vortex.stl",
+  box: "snap_fit_box.stl",
 };
 
 export default function App() {

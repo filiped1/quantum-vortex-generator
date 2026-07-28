@@ -53,6 +53,10 @@ engine. Two modes exist:
   (winglet_intensity deg — outer 10% bends aft/inward to trap the tip
   vortex), and a Schauberger hyperbolic suction hub constricting toward
   the tail. All cleaver parameters also apply in this mode.
+- "box": a parametric snap-fit enclosure — a rounded-rect box plus a
+  separate lid with a skirt that inserts into the box and four small
+  hemispherical bumps/dimples that click together to retain it. Unrelated
+  to the propeller/cone modes (no shared parameters).
 
 You change the design ONLY by calling the set_parameters tool. Pass only the
 fields you want to change; everything else stays as-is. The server merges
@@ -97,6 +101,14 @@ fin_thickness, fin_height, max_twist (log-spiral), clockwise,
 transition_diameter (width of the square base block), transition_length,
 socket_width/depth (square rod socket), shaft_hole_diameter (straight bore).
 
+Box parameter guide: box_width/box_length/box_height (outer dims, mm, ref
+80/60/40), wall_thickness (mm, ref 2.4 — also sets the floor thickness and,
+scaled 0.7x, the lid's skirt wall), corner_radius (mm, ref 5 — vertical-edge
+fillet, auto-clamped below half the shorter side), lid_height (mm, ref 3 —
+thickness of the lid's flat cap). The snap-fit bumps/skirt depth are fixed
+internally, not user-tunable. Box and lid are emitted side by side in one
+STL, not assembled — that's correct, not a bug.
+
 Workflow notes:
 - After your tool call succeeds, the dashboard applies the parameters and
   starts a render automatically. Renders take 20-120 s server-side, so make
@@ -117,8 +129,15 @@ PARAM_TOOL = {
         "type": "object",
         "properties": {
             "mode": {"type": "string",
-                     "enum": ["cone", "propeller", "bio_vortex"],
+                     "enum": ["cone", "propeller", "bio_vortex", "box"],
                      "description": "Switch generator mode."},
+            # box
+            "box_width": {"type": "number", "description": "Box outer width, mm (20-400)."},
+            "box_length": {"type": "number", "description": "Box outer length, mm (20-400)."},
+            "box_height": {"type": "number", "description": "Box outer height (base only, excludes lid), mm (10-200)."},
+            "wall_thickness": {"type": "number", "description": "Box wall/floor thickness, mm (0.8-10)."},
+            "corner_radius": {"type": "number", "description": "Vertical-edge fillet radius, mm (0.5-40)."},
+            "lid_height": {"type": "number", "description": "Lid flat-cap thickness, mm (1.5-20)."},
             # bio_vortex
             "tubercle_amplitude": {"type": "number", "description": "LE tubercle wave amplitude, mm (0-10)."},
             "tubercle_frequency": {"type": "number", "description": "LE tubercle wave count (0-14)."},

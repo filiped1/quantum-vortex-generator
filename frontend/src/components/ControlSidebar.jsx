@@ -7,13 +7,82 @@ const MODES = [
   { id: "cone", label: "Cone" },
   { id: "propeller", label: "Cleaver" },
   { id: "bio_vortex", label: "Bio Vortex PROP" },
+  { id: "box", label: "Box" },
 ];
 
 const MODE_TAGLINES = {
   cone: "π radial · φ curvature · ln(e) twist",
   propeller: "surface-piercing · rake · cupped TE",
   bio_vortex: "φ twist · tubercles · nautilus tips",
+  box: "snap-fit lid · rounded corners",
 };
+
+/** Parametric snap-fit box: outer dims, wall thickness, corner fillet, and
+ *  lid cap thickness. Snap-bump/skirt geometry is fixed, not exposed. */
+function BoxControls({ params, set }) {
+  return (
+    <>
+      <SliderField
+        label="Width"
+        unit="mm"
+        value={params.box_width}
+        min={20}
+        max={300}
+        step={1}
+        onChange={set("box_width")}
+      />
+      <SliderField
+        label="Length"
+        unit="mm"
+        value={params.box_length}
+        min={20}
+        max={300}
+        step={1}
+        onChange={set("box_length")}
+      />
+      <SliderField
+        label="Height"
+        unit="mm"
+        value={params.box_height}
+        min={10}
+        max={150}
+        step={1}
+        onChange={set("box_height")}
+      />
+      <SliderField
+        label="Wall thickness"
+        unit="mm"
+        value={params.wall_thickness}
+        min={0.8}
+        max={8}
+        step={0.1}
+        onChange={set("wall_thickness")}
+      />
+      <SliderField
+        label="Corner radius"
+        unit="mm"
+        value={params.corner_radius}
+        min={0.5}
+        max={30}
+        step={0.5}
+        onChange={set("corner_radius")}
+      />
+      <SliderField
+        label="Lid cap height"
+        unit="mm"
+        value={params.lid_height}
+        min={1.5}
+        max={15}
+        step={0.5}
+        onChange={set("lid_height")}
+      />
+      <p className="text-[10px] leading-snug text-[var(--ink-dim)] opacity-70">
+        Snap-fit bumps + skirt insert are sized automatically. Box and lid
+        print as two separate parts, laid side by side.
+      </p>
+    </>
+  );
+}
 
 function ConeControls({ params, set }) {
   return (
@@ -479,7 +548,7 @@ export default function ControlSidebar({
         </p>
       </div>
 
-      <div className="grid shrink-0 grid-cols-3 border-b border-[var(--line)]">
+      <div className="grid shrink-0 grid-cols-4 border-b border-[var(--line)]">
         {MODES.map(({ id, label }) => (
           <button
             key={id}
@@ -498,9 +567,9 @@ export default function ControlSidebar({
       </div>
 
       <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-        {mode === "cone" ? (
-          <ConeControls params={params} set={set} />
-        ) : (
+        {mode === "cone" && <ConeControls params={params} set={set} />}
+        {mode === "box" && <BoxControls params={params} set={set} />}
+        {(mode === "propeller" || mode === "bio_vortex") && (
           <PropellerControls params={params} set={set} />
         )}
         {mode === "bio_vortex" && (
@@ -511,7 +580,9 @@ export default function ControlSidebar({
             onToggleVortexOverlay={onToggleVortexOverlay}
           />
         )}
-        <MountControls mode={mode} params={params} set={set} />
+        {mode !== "box" && (
+          <MountControls mode={mode} params={params} set={set} />
+        )}
       </div>
 
       <div className="space-y-2.5 border-t border-[var(--line)] px-5 py-4">

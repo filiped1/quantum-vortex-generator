@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from assistant import router as assistant_router
 from scad_generator import (
     build_bio_vortex_script,
+    build_box_script,
     build_propeller_script,
     build_scad_script,
     build_vortex_probe_script,
@@ -61,7 +62,7 @@ app.add_middleware(
 
 
 class GenerateParams(BaseModel):
-    mode: Literal["cone", "propeller", "bio_vortex"] = "cone"
+    mode: Literal["cone", "propeller", "bio_vortex", "box"] = "cone"
 
     # -- cone mode --
     num_fins: int = Field(default=5, ge=1, le=64)
@@ -120,6 +121,14 @@ class GenerateParams(BaseModel):
     vent_channel_diameter: float = Field(default=0, ge=0, le=6)
     riblet_depth: float = Field(default=0, ge=0, le=1)
     riblet_count: float = Field(default=0, ge=0, le=16)
+
+    # -- box mode: parametric snap-fit enclosure --
+    box_width: float = Field(default=80, ge=20, le=400)
+    box_length: float = Field(default=60, ge=20, le=400)
+    box_height: float = Field(default=40, ge=10, le=200)
+    wall_thickness: float = Field(default=2.4, ge=0.8, le=10)
+    corner_radius: float = Field(default=5, ge=0.5, le=40)
+    lid_height: float = Field(default=3, ge=1.5, le=20)
 
 
 def find_openscad() -> str:
@@ -223,6 +232,16 @@ def generate(params: GenerateParams) -> FileResponse:
             **mount_kwargs,
         )
         filename = "cleaver_propeller.stl"
+    elif params.mode == "box":
+        script = build_box_script(
+            box_width=params.box_width,
+            box_length=params.box_length,
+            box_height=params.box_height,
+            wall_thickness=params.wall_thickness,
+            corner_radius=params.corner_radius,
+            lid_height=params.lid_height,
+        )
+        filename = "snap_fit_box.stl"
     else:
         script = build_scad_script(
             num_fins=params.num_fins,

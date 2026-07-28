@@ -1093,3 +1093,132 @@ def build_vortex_probe_script(bio_script: str, stations: list) -> str:
         probes.append(f'echo("PT", {4 * i + 2}, blade_pt({min(s + 0.01, 0.99)}, 0, 1));')
         probes.append(f'echo("PT", {4 * i + 3}, blade_pt({s}, 0, -1));')
     return preamble + "\n" + "\n".join(probes) + "\n"
+
+
+def build_box_script(
+    box_width: float,
+    box_length: float,
+    box_height: float,
+    wall_thickness: float,
+    corner_radius: float,
+    lid_height: float,
+) -> str:
+    """PARAMETRIC SNAP-FIT BOX — a rounded-rect enclosure with a separate
+    lid. The lid's skirt inserts down into the box cavity; four small
+    hemispherical bumps on the box's inner wall pop into matching dimples
+    on the skirt's outer wall to retain it. Box and lid are emitted as two
+    disjoint bodies side by side (not assembled/nested) so both print flat
+    without support and are easy to inspect separately in the viewer.
+    """
+    return dedent(f"""\
+        // ============================================================
+        //  Parametric Snap-Fit Box — auto-generated OpenSCAD script
+        // ============================================================
+
+        // ---- Parameters (injected by the backend) ----
+        box_width      = {box_width};
+        box_length     = {box_length};
+        box_height     = {box_height};   // height of the base (excludes lid)
+        wall_thickness = {wall_thickness};
+        corner_radius  = {corner_radius};   // fillet radius, vertical edges
+        lid_height     = {lid_height};      // thickness of the lid's flat cap
+
+        // ---- Snap-fit geometry (fixed — not user-tunable extras) ----
+        SKIRT_DEPTH     = min(8, box_height - 2);  // how far the lid's
+                                                    // skirt inserts down
+        SKIRT_CLEARANCE = 0.25;   // gap between skirt and inner wall, mm
+        SNAP_DEPTH      = min(4, SKIRT_DEPTH - 1); // bump height, measured
+                                                    // down from the rim
+        BUMP_RADIUS     = 1.3;
+        CORNER_FN       = 48;
+
+        // Corner radius must stay smaller than the half-extent it rounds,
+        // or the hull degenerates.
+        R = min(corner_radius, min(box_width, box_length) / 2 - 0.5);
+
+        // A rounded-rectangle prism: hull of four corner cylinders, radius
+        // r, spanning half-extents (w/2 - r, l/2 - r) from center.
+        module rounded_rect_prism(w, l, h, r) {{
+            r_safe = max(0.05, r);
+            hull() {{
+                for (x = [-(w / 2 - r_safe), (w / 2 - r_safe)])
+                    for (y = [-(l / 2 - r_safe), (l / 2 - r_safe)])
+                        translate([x, y, 0])
+                            cylinder(r = r_safe, h = h, $fn = CORNER_FN);
+            }}
+        }}
+
+        // Snap bump/dimple positions: the four FLAT wall midpoints, which
+        // sit at the exact +-half-extent regardless of corner rounding
+        // (corner circles are inset from the extremes; the flat edge
+        // between them still reaches the full half-extent at its
+        // midpoint). z measured from the box floor.
+        function snap_positions(half_w, half_l, z) = [
+            [0, half_l, z], [0, -half_l, z],
+            [half_w, 0, z], [-half_w, 0, z]
+        ];
+
+        // ---- Box body: outer rounded shell, hollowed, with inward-facing
+        //      snap bumps near the rim. ----
+        module box_body() {{
+            inner_w = box_width - 2 * wall_thickness;
+            inner_l = box_length - 2 * wall_thickness;
+            inner_r = max(0.05, R - wall_thickness);
+            bump_z  = box_height - SNAP_DEPTH;
+            union() {{
+                difference() {{
+                    rounded_rect_prism(box_width, box_length, box_height, R);
+                    translate([0, 0, wall_thickness])
+                        rounded_rect_prism(inner_w, inner_l,
+                                           box_height, inner_r);
+                }}
+                for (p = snap_positions(inner_w / 2, inner_l / 2, bump_z))
+                    translate(p)
+                        sphere(r = BUMP_RADIUS, $fn = 20);
+            }}
+        }}
+
+        // ---- Lid: flat rounded-rect cap (matches the box's OUTER
+        //      footprint) plus a skirt that inserts into the box cavity,
+        //      with dimples cut where the box's bumps will seat. ----
+        module lid() {{
+            inner_w      = box_width - 2 * wall_thickness;
+            inner_l      = box_length - 2 * wall_thickness;
+            inner_r      = max(0.05, R - wall_thickness);
+            skirt_w      = inner_w - 2 * SKIRT_CLEARANCE;
+            skirt_l      = inner_l - 2 * SKIRT_CLEARANCE;
+            skirt_r      = max(0.05, inner_r - SKIRT_CLEARANCE);
+            skirt_wall   = max(0.8, wall_thickness * 0.7);
+            // Dimple z, measured from the skirt's own bottom face (the
+            // skirt spans z=[-SKIRT_DEPTH, 0] here, its tip at the bottom):
+            // the bump sits SNAP_DEPTH below the rim, i.e. this far above
+            // the skirt tip.
+            dimple_z = -SKIRT_DEPTH + (SKIRT_DEPTH - SNAP_DEPTH);
+            union() {{
+                // flat cap
+                rounded_rect_prism(box_width, box_length, lid_height, R);
+                // skirt, hanging below the cap
+                translate([0, 0, -SKIRT_DEPTH])
+                    difference() {{
+                        rounded_rect_prism(skirt_w, skirt_l,
+                                           SKIRT_DEPTH, skirt_r);
+                        translate([0, 0, -0.1])
+                            rounded_rect_prism(skirt_w - 2 * skirt_wall,
+                                               skirt_l - 2 * skirt_wall,
+                                               SKIRT_DEPTH + 0.2,
+                                               max(0.05, skirt_r - skirt_wall));
+                        for (p = snap_positions(skirt_w / 2, skirt_l / 2,
+                                                SKIRT_DEPTH + dimple_z))
+                            translate(p)
+                                sphere(r = BUMP_RADIUS + 0.15, $fn = 20);
+                    }}
+            }}
+        }}
+
+        // ---- Assembly: box and lid laid side by side (not nested) so
+        //      both print flat with no supports and are easy to inspect
+        //      separately in the viewer. ----
+        box_body();
+        translate([box_width + max(10, wall_thickness * 4), 0, SKIRT_DEPTH])
+            lid();
+        """)
