@@ -1365,21 +1365,36 @@ def build_cup_holder_script(
                                      center = true, $fn = 24);
             }}
 
-            slot_w = mount_width + SLOT_CLEARANCE_W;
-            slot_t = mount_thickness + SLOT_CLEARANCE_T;
-            block_w = slot_w + 2 * BRACKET_WALL;
-            block_t = slot_t + BRACKET_WALL + mount_standoff;
-            block_h = mount_length + BRACKET_WALL;
+            // The tab stands off the real frame on its own 5x5mm bridge —
+            // there is no wall material behind it to clip onto. The slot
+            // is therefore an OPEN-BACKED U-channel (front wall + two side
+            // walls only): it captures the tab from the front and sides
+            // and leaves the back completely clear, so the bridge (and
+            // the frame beyond it) never has to share space with printed
+            // material, regardless of exactly where along the tab the
+            // bridge attaches. mount_standoff sets how much clear depth
+            // is guaranteed behind the tab before the cut simply runs out
+            // into open air.
+            slot_w   = mount_width + SLOT_CLEARANCE_W;
+            slot_t   = mount_thickness + SLOT_CLEARANCE_T;
+            open_gap = max(mount_standoff, 2);
+            block_w  = slot_w + 2 * BRACKET_WALL;
+            block_t  = BRACKET_WALL + slot_t;   // front wall + tab cavity only
+            block_h  = mount_length + BRACKET_WALL;
 
             translate([-block_w / 2, -block_t / 2,
                        pivot_z + outer_od / 2 - 1])
                 difference() {{
                     cube([block_w, block_t, block_h]);
+                    // cavity overcuts past the block's own back face by
+                    // open_gap, guaranteeing the channel is open there —
+                    // cutting into empty space beyond the block is a
+                    // harmless no-op, so this works for any open_gap.
                     translate([BRACKET_WALL, BRACKET_WALL, -0.5])
-                        cube([slot_w, slot_t, block_h]);
-                    // friction rib: a shallow bump on the slot's back wall,
+                        cube([slot_w, slot_t + open_gap + 1, block_h]);
+                    // friction rib: a shallow bump on the FRONT wall,
                     // partway down, that the tab must press past.
-                    translate([block_w / 2, BRACKET_WALL + slot_t - 0.6,
+                    translate([block_w / 2, BRACKET_WALL + 0.6,
                                pivot_z + outer_od / 2 - 1
                                + block_h - mount_length * 0.4])
                         rotate([90, 0, 0])
