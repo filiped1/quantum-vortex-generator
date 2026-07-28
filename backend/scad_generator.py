@@ -1365,33 +1365,41 @@ def build_cup_holder_script(
                                      center = true, $fn = 24);
             }}
 
-            // The tab stands off the real frame on its own 5x5mm bridge —
-            // there is no wall material behind it to clip onto. The slot
-            // is therefore an OPEN-BACKED U-channel (front wall + two side
-            // walls only): it captures the tab from the front and sides
-            // and leaves the back completely clear, so the bridge (and
-            // the frame beyond it) never has to share space with printed
-            // material, regardless of exactly where along the tab the
-            // bridge attaches. mount_standoff sets how much clear depth
-            // is guaranteed behind the tab before the cut simply runs out
-            // into open air.
-            slot_w   = mount_width + SLOT_CLEARANCE_W;
-            slot_t   = mount_thickness + SLOT_CLEARANCE_T;
-            open_gap = max(mount_standoff, 2);
-            block_w  = slot_w + 2 * BRACKET_WALL;
-            block_t  = BRACKET_WALL + slot_t;   // front wall + tab cavity only
-            block_h  = mount_length + BRACKET_WALL;
+            // The real mount is T-shaped in cross-section: the tab is the
+            // crossbar (wide, shallow) and the 5x5mm bridge connecting it
+            // to the frame is the stem (narrow, centred, deeper) — the
+            // bridge attaches at the tab's mid-width and runs back toward
+            // the frame. The block must be deep enough to hold REAL
+            // material framing both channels (the "shoulders" either side
+            // of the stem) — a shallow block with an overcut stem just
+            // cuts into air and produces a plain open-backed slot, not a
+            // T. The stem still opens through the very back, since the
+            // frame itself continues beyond the bridge.
+            slot_w     = mount_width + SLOT_CLEARANCE_W;
+            slot_t     = mount_thickness + SLOT_CLEARANCE_T;
+            stem_w     = mount_standoff + SLOT_CLEARANCE_W;
+            stem_depth = max(mount_standoff, 3) + 2;
+            block_w    = slot_w + 2 * BRACKET_WALL;
+            block_t    = BRACKET_WALL + slot_t + stem_depth;
+            block_h    = mount_length + BRACKET_WALL;
 
             translate([-block_w / 2, -block_t / 2,
                        pivot_z + outer_od / 2 - 1])
                 difference() {{
                     cube([block_w, block_t, block_h]);
-                    // cavity overcuts past the block's own back face by
-                    // open_gap, guaranteeing the channel is open there —
-                    // cutting into empty space beyond the block is a
-                    // harmless no-op, so this works for any open_gap.
+                    // T crossbar: the tab channel — shallow, stops where
+                    // the stem begins, leaving solid shoulders either
+                    // side of the (narrower) stem behind it.
                     translate([BRACKET_WALL, BRACKET_WALL, -0.5])
-                        cube([slot_w, slot_t + open_gap + 1, block_h]);
+                        cube([slot_w, slot_t, block_h + 1]);
+                    // T stem: the bridge channel, centred in X, picking up
+                    // exactly where the tab channel ends and running
+                    // through to the back (open). (This block's local
+                    // origin is a CORNER, not its centre — block_w/2 is
+                    // the true centre line.)
+                    translate([block_w / 2 - stem_w / 2,
+                               BRACKET_WALL + slot_t - 0.2, -0.5])
+                        cube([stem_w, stem_depth + 1, block_h + 1]);
                     // friction rib: a shallow bump on the FRONT wall,
                     // partway down, that the tab must press past.
                     translate([block_w / 2, BRACKET_WALL + 0.6,
