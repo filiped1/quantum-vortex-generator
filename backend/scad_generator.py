@@ -1222,3 +1222,178 @@ def build_box_script(
         translate([box_width + max(10, wall_thickness * 4), 0, SKIRT_DEPTH])
             lid();
         """)
+
+
+def build_cup_holder_script(
+    cup_diameter: float,
+    cup_depth: float,
+    cup_wall: float,
+    mount_width: float,
+    mount_thickness: float,
+    mount_length: float,
+    mount_standoff: float,
+) -> str:
+    """GIMBALLED STROLLER CUP HOLDER — a 2-axis passive gimbal (cup pinned
+    to a middle ring on one horizontal axis, middle ring pinned to an outer
+    bracket on the perpendicular axis, like a ship's compass binnacle or a
+    gimballed boat drink holder) so the cup hangs level regardless of the
+    stroller frame's tilt. NOT a spinning-mass gyroscope — passive, gravity
+    only, no motor. The outer bracket carries a vertical slide-in slot sized
+    to the Inglesina Aptica XT's "feeding bottle holder" mount tab (D1),
+    measured directly off the real hardware (see project notes) rather than
+    guessed from the manual's un-dimensioned diagram.
+
+    Three disjoint parts, emitted side by side for flat, support-free
+    printing and assembled afterward via friction-fit pivot pins:
+    cup -> middle_ring -> outer_bracket (with the mount slot).
+    """
+    return dedent(f"""\
+        // ============================================================
+        //  Gimballed Stroller Cup Holder — auto-generated OpenSCAD script
+        // ============================================================
+
+        // ---- Parameters (injected by the backend) ----
+        cup_diameter    = {cup_diameter};   // inner diameter, mm
+        cup_depth       = {cup_depth};      // inner depth, mm
+        cup_wall        = {cup_wall};       // wall + floor thickness, mm
+
+        // Stroller mount tab (Inglesina Aptica XT "D1"), measured directly
+        // off the hardware: a flat tab standing off the frame on its own
+        // 5x5mm bridge, that the original holder slides down over.
+        mount_width     = {mount_width};
+        mount_thickness = {mount_thickness};
+        mount_length    = {mount_length};
+        mount_standoff  = {mount_standoff};
+
+        // ---- Gimbal geometry (fixed — not user-tunable extras) ----
+        PIN_DIA       = 5;
+        PIN_OVERLAP   = 1.5;   // pins start this far INSIDE the curved
+                                // surface they sprout from — a flat pin
+                                // face merely tangent to a curved wall is
+                                // a zero-area touch, not a solid union,
+                                // and CGAL flags it non-manifold
+        HOLE_DIA      = PIN_DIA + 0.4;      // diametral clearance for a
+                                             // free-spinning friction pivot
+        TILT_GAP_1    = 9;    // radial clearance, cup <-> middle ring
+        TILT_GAP_2    = 7;    // radial clearance, middle ring <-> bracket
+        RING_WALL_1   = 3.5;
+        RING_WALL_2   = 4;
+        // Pins must SPAN the tilt-clearance air gap and land inside the
+        // receiving ring's wall (almost all the way through it, so the
+        // hole — a full through-hole — captures a solid length of pin,
+        // not just the gap distance the tilt clearance would suggest).
+        PIN_LENGTH_1  = TILT_GAP_1 + RING_WALL_1 - 0.3;   // cup -> middle
+        PIN_LENGTH_2  = TILT_GAP_2 + RING_WALL_2 - 0.3;   // middle -> outer
+        BAND_HEIGHT_1 = 24;
+        BAND_HEIGHT_2 = 30;
+        SLOT_CLEARANCE_W = 0.6;   // mount slot fit clearance, width
+        SLOT_CLEARANCE_T = 0.4;   // mount slot fit clearance, thickness
+        BRACKET_WALL     = 3;
+        FN = 64;
+
+        cup_od   = cup_diameter + 2 * cup_wall;
+        // Pivot height on the cup: above mid-depth so cup + contents hang
+        // with their mass mostly below the pivot (self-levelling needs a
+        // low centre of gravity relative to the axis).
+        pivot_z  = cup_depth * 0.62;
+
+        // ---- Cup: simple cylindrical vessel, closed bottom, with two
+        //      pivot pins (axis A, along X) near the upper third. ----
+        module cup() {{
+            difference() {{
+                cylinder(d = cup_od, h = cup_depth, $fn = FN);
+                translate([0, 0, cup_wall])
+                    cylinder(d = cup_diameter, h = cup_depth, $fn = FN);
+            }}
+            translate([cup_od / 2 - PIN_OVERLAP, 0, pivot_z])
+                rotate([0, 90, 0])
+                    cylinder(d = PIN_DIA, h = PIN_LENGTH_1 + PIN_OVERLAP, $fn = 24);
+            translate([-cup_od / 2 + PIN_OVERLAP, 0, pivot_z])
+                rotate([0, -90, 0])
+                    cylinder(d = PIN_DIA, h = PIN_LENGTH_1 + PIN_OVERLAP, $fn = 24);
+        }}
+
+        // ---- Middle ring: a band that clears the cup with tilt room,
+        //      carrying HOLES on axis A (receives the cup's pins) and its
+        //      own PINS on axis B — perpendicular, along Y — to engage the
+        //      outer bracket. This is the Cardan-gimbal cross-coupling:
+        //      each ring only pivots freely about ONE axis, and the two
+        //      axes are perpendicular, giving the cup two independent
+        //      tilt freedoms (like a ship's compass gimbal). ----
+        module middle_ring() {{
+            ring_id = cup_od + 2 * TILT_GAP_1;
+            ring_od = ring_id + 2 * RING_WALL_1;
+            difference() {{
+                translate([0, 0, pivot_z - BAND_HEIGHT_1 / 2])
+                    cylinder(d = ring_od, h = BAND_HEIGHT_1, $fn = FN);
+                translate([0, 0, pivot_z - BAND_HEIGHT_1 / 2 - 0.5])
+                    cylinder(d = ring_id, h = BAND_HEIGHT_1 + 1, $fn = FN);
+                // holes for the cup's pins, axis A (X)
+                for (side = [-1, 1])
+                    translate([side * ring_od / 2, 0, pivot_z])
+                        rotate([0, 90, 0])
+                            cylinder(d = HOLE_DIA, h = ring_od,
+                                     center = true, $fn = 24);
+            }}
+            // pins for the outer bracket, axis B (Y)
+            for (side = [-1, 1])
+                translate([0, side * (ring_od / 2 - PIN_OVERLAP), pivot_z])
+                    rotate([-side * 90, 0, 0])
+                        cylinder(d = PIN_DIA, h = PIN_LENGTH_2 + PIN_OVERLAP, $fn = 24);
+        }}
+
+        // ---- Outer bracket: a band that clears the middle ring, with
+        //      HOLES on axis B, plus the stroller mount slot molded onto
+        //      its top — a blind rectangular pocket sized to the measured
+        //      D1 tab, open only at the top (the tab slides straight down
+        //      into it, matching the original push-fit). A small friction
+        //      rib partway down gives it a "click" instead of a bottomless
+        //      slide. ----
+        module outer_bracket() {{
+            outer_id = (cup_od + 2 * TILT_GAP_1 + 2 * RING_WALL_1)
+                       + 2 * TILT_GAP_2;
+            outer_od = outer_id + 2 * RING_WALL_2;
+            difference() {{
+                translate([0, 0, pivot_z - BAND_HEIGHT_2 / 2])
+                    cylinder(d = outer_od, h = BAND_HEIGHT_2, $fn = FN);
+                translate([0, 0, pivot_z - BAND_HEIGHT_2 / 2 - 0.5])
+                    cylinder(d = outer_id, h = BAND_HEIGHT_2 + 1, $fn = FN);
+                for (side = [-1, 1])
+                    translate([0, side * outer_od / 2, pivot_z])
+                        rotate([90, 0, 0])
+                            cylinder(d = HOLE_DIA, h = outer_od,
+                                     center = true, $fn = 24);
+            }}
+
+            slot_w = mount_width + SLOT_CLEARANCE_W;
+            slot_t = mount_thickness + SLOT_CLEARANCE_T;
+            block_w = slot_w + 2 * BRACKET_WALL;
+            block_t = slot_t + BRACKET_WALL + mount_standoff;
+            block_h = mount_length + BRACKET_WALL;
+
+            translate([-block_w / 2, -block_t / 2,
+                       pivot_z + outer_od / 2 - 1])
+                difference() {{
+                    cube([block_w, block_t, block_h]);
+                    translate([BRACKET_WALL, BRACKET_WALL, -0.5])
+                        cube([slot_w, slot_t, block_h]);
+                    // friction rib: a shallow bump on the slot's back wall,
+                    // partway down, that the tab must press past.
+                    translate([block_w / 2, BRACKET_WALL + slot_t - 0.6,
+                               pivot_z + outer_od / 2 - 1
+                               + block_h - mount_length * 0.4])
+                        rotate([90, 0, 0])
+                            cylinder(d = 2.4, h = 1.2, $fn = 16);
+                }}
+        }}
+
+        // ---- Assembly: three parts laid side by side (not pinned
+        //      together) — printed separately, then friction-fit assembled
+        //      by hand: cup pins into middle_ring, middle_ring pins into
+        //      outer_bracket. ----
+        cup();
+        translate([cup_od + 20, 0, 0])
+            middle_ring();
+        translate([cup_od + 20 + 2 * (cup_od + 2 * TILT_GAP_1 + 2 * RING_WALL_1) + 20, 0, 0])
+            outer_bracket();
+        """)

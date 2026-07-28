@@ -57,6 +57,12 @@ engine. Two modes exist:
   separate lid with a skirt that inserts into the box and four small
   hemispherical bumps/dimples that click together to retain it. Unrelated
   to the propeller/cone modes (no shared parameters).
+- "cup_holder": a gimballed stroller cup holder — three parts (cup, middle
+  ring, outer bracket) forming a passive 2-axis gimbal (like a ship's
+  compass, NOT a spinning gyroscope) so the cup hangs level regardless of
+  stroller tilt. The outer bracket has a slide-in mount matching the
+  Inglesina Aptica XT's bottle-holder tab, measured off the real hardware.
+  Unrelated to the other modes (no shared parameters).
 
 You change the design ONLY by calling the set_parameters tool. Pass only the
 fields you want to change; everything else stays as-is. The server merges
@@ -109,6 +115,15 @@ thickness of the lid's flat cap). The snap-fit bumps/skirt depth are fixed
 internally, not user-tunable. Box and lid are emitted side by side in one
 STL, not assembled — that's correct, not a bug.
 
+Cup_holder parameter guide: cup_diameter/cup_depth/cup_wall (mm, ref
+70/90/2 — the drink vessel). mount_width/mount_thickness/mount_length/
+mount_standoff (mm, ref 15/2/33/5) describe the stroller's mount tab that
+the outer bracket's slide-in slot is sized to — only change these if the
+user gives you different measurements for a different stroller. The gimbal
+ring geometry (pivot pins, tilt clearances) is fixed internally. Three
+parts print separately and are friction-fit assembled by hand afterward —
+that's intentional, not a bug.
+
 Workflow notes:
 - After your tool call succeeds, the dashboard applies the parameters and
   starts a render automatically. Renders take 20-120 s server-side, so make
@@ -129,7 +144,7 @@ PARAM_TOOL = {
         "type": "object",
         "properties": {
             "mode": {"type": "string",
-                     "enum": ["cone", "propeller", "bio_vortex", "box"],
+                     "enum": ["cone", "propeller", "bio_vortex", "box", "cup_holder"],
                      "description": "Switch generator mode."},
             # box
             "box_width": {"type": "number", "description": "Box outer width, mm (20-400)."},
@@ -138,6 +153,14 @@ PARAM_TOOL = {
             "wall_thickness": {"type": "number", "description": "Box wall/floor thickness, mm (0.8-10)."},
             "corner_radius": {"type": "number", "description": "Vertical-edge fillet radius, mm (0.5-40)."},
             "lid_height": {"type": "number", "description": "Lid flat-cap thickness, mm (1.5-20)."},
+            # cup_holder
+            "cup_diameter": {"type": "number", "description": "Cup inner diameter, mm (40-110)."},
+            "cup_depth": {"type": "number", "description": "Cup inner depth, mm (50-150)."},
+            "cup_wall": {"type": "number", "description": "Cup wall/floor thickness, mm (1-5)."},
+            "mount_width": {"type": "number", "description": "Stroller mount tab width, mm (5-40, ref 15 for Aptica XT)."},
+            "mount_thickness": {"type": "number", "description": "Stroller mount tab thickness, mm (1-8, ref 2 for Aptica XT)."},
+            "mount_length": {"type": "number", "description": "Stroller mount tab length, mm (10-80, ref 33 for Aptica XT)."},
+            "mount_standoff": {"type": "number", "description": "Stroller mount tab standoff from frame, mm (0-20, ref 5 for Aptica XT)."},
             # bio_vortex
             "tubercle_amplitude": {"type": "number", "description": "LE tubercle wave amplitude, mm (0-10)."},
             "tubercle_frequency": {"type": "number", "description": "LE tubercle wave count (0-14)."},

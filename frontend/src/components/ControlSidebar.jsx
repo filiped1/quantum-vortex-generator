@@ -8,6 +8,7 @@ const MODES = [
   { id: "propeller", label: "Cleaver" },
   { id: "bio_vortex", label: "Bio Vortex PROP" },
   { id: "box", label: "Box" },
+  { id: "cup_holder", label: "Cup Holder" },
 ];
 
 const MODE_TAGLINES = {
@@ -15,10 +16,98 @@ const MODE_TAGLINES = {
   propeller: "surface-piercing · rake · cupped TE",
   bio_vortex: "φ twist · tubercles · nautilus tips",
   box: "snap-fit lid · rounded corners",
+  cup_holder: "2-axis gimbal · self-levelling",
 };
 
 /** Parametric snap-fit box: outer dims, wall thickness, corner fillet, and
  *  lid cap thickness. Snap-bump/skirt geometry is fixed, not exposed. */
+/** Gimballed stroller cup holder: cup dimensions + the stroller mount tab
+ *  dimensions (measured off the real hardware — Inglesina Aptica XT by
+ *  default). Gimbal ring geometry is fixed, not exposed. */
+function CupHolderControls({ params, set }) {
+  return (
+    <>
+      <SliderField
+        label="Cup diameter"
+        unit="mm"
+        value={params.cup_diameter}
+        min={40}
+        max={100}
+        step={1}
+        onChange={set("cup_diameter")}
+      />
+      <SliderField
+        label="Cup depth"
+        unit="mm"
+        value={params.cup_depth}
+        min={50}
+        max={140}
+        step={1}
+        onChange={set("cup_depth")}
+      />
+      <SliderField
+        label="Cup wall"
+        unit="mm"
+        value={params.cup_wall}
+        min={1}
+        max={4}
+        step={0.2}
+        onChange={set("cup_wall")}
+      />
+
+      <div className="border-t border-[var(--line)] pt-4">
+        <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--ink-dim)]">
+          Stroller mount tab
+        </span>
+        <p className="mt-0.5 text-[10px] tracking-wide text-[var(--ink-dim)] opacity-70">
+          measured off the real hardware — defaults match Inglesina Aptica XT
+        </p>
+      </div>
+      <SliderField
+        label="Tab width"
+        unit="mm"
+        value={params.mount_width}
+        min={5}
+        max={35}
+        step={0.5}
+        onChange={set("mount_width")}
+      />
+      <SliderField
+        label="Tab thickness"
+        unit="mm"
+        value={params.mount_thickness}
+        min={1}
+        max={7}
+        step={0.2}
+        onChange={set("mount_thickness")}
+      />
+      <SliderField
+        label="Tab length"
+        unit="mm"
+        value={params.mount_length}
+        min={10}
+        max={70}
+        step={1}
+        onChange={set("mount_length")}
+      />
+      <SliderField
+        label="Tab standoff"
+        unit="mm"
+        value={params.mount_standoff}
+        min={0}
+        max={18}
+        step={0.5}
+        onChange={set("mount_standoff")}
+      />
+      <p className="text-[10px] leading-snug text-[var(--ink-dim)] opacity-70">
+        Prints as 3 separate parts — cup, middle ring, outer bracket — that
+        friction-fit assemble by hand into a 2-axis gimbal (like a ship's
+        compass), not a spinning gyroscope.
+      </p>
+    </>
+  );
+}
+
 function BoxControls({ params, set }) {
   return (
     <>
@@ -548,7 +637,7 @@ export default function ControlSidebar({
         </p>
       </div>
 
-      <div className="grid shrink-0 grid-cols-4 border-b border-[var(--line)]">
+      <div className="grid shrink-0 grid-cols-5 border-b border-[var(--line)]">
         {MODES.map(({ id, label }) => (
           <button
             key={id}
@@ -569,6 +658,7 @@ export default function ControlSidebar({
       <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
         {mode === "cone" && <ConeControls params={params} set={set} />}
         {mode === "box" && <BoxControls params={params} set={set} />}
+        {mode === "cup_holder" && <CupHolderControls params={params} set={set} />}
         {(mode === "propeller" || mode === "bio_vortex") && (
           <PropellerControls params={params} set={set} />
         )}
@@ -580,7 +670,7 @@ export default function ControlSidebar({
             onToggleVortexOverlay={onToggleVortexOverlay}
           />
         )}
-        {mode !== "box" && (
+        {mode !== "box" && mode !== "cup_holder" && (
           <MountControls mode={mode} params={params} set={set} />
         )}
       </div>

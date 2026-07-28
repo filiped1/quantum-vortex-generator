@@ -86,6 +86,17 @@ const DEFAULT_PARAMS = {
     corner_radius: 5,
     lid_height: 3,
   },
+  // Gimballed stroller cup holder — mount tab sized to the Inglesina
+  // Aptica XT's feeding-bottle-holder slot (measured off the real part).
+  cup_holder: {
+    cup_diameter: 70,
+    cup_depth: 90,
+    cup_wall: 2,
+    mount_width: 15,
+    mount_thickness: 2,
+    mount_length: 33,
+    mount_standoff: 5,
+  },
 };
 
 const STL_FILENAMES = {
@@ -93,6 +104,7 @@ const STL_FILENAMES = {
   propeller: "cleaver_propeller.stl",
   bio_vortex: "bio_vortex.stl",
   box: "snap_fit_box.stl",
+  cup_holder: "gimbal_cup_holder.stl",
 };
 
 export default function App() {
