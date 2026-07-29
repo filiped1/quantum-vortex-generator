@@ -1375,53 +1375,57 @@ def build_cup_holder_script(
             // cuts into air and produces a plain open-backed slot, not a
             // T. The stem still opens through the very back, since the
             // frame itself continues beyond the bridge.
+            // Slide axis is now X (radial, horizontal) instead of Z: the
+            // tab enters at the OUTER tip (away from the ring) and slides
+            // INWARD, opening away from the ring centre — not up. Width
+            // (tab width, slot_w) runs along Y (tangential); the T's own
+            // front-to-back depth (front wall / tab channel / stem) runs
+            // along Z, unaffected by which way the slide points.
             slot_w     = mount_width + SLOT_CLEARANCE_W;
             slot_t     = mount_thickness + SLOT_CLEARANCE_T;
             stem_w     = mount_standoff + SLOT_CLEARANCE_W;
             stem_depth = max(mount_standoff, 3) + 2;
-            block_w    = slot_w + 2 * BRACKET_WALL;
-            block_t    = BRACKET_WALL + slot_t + stem_depth;
-            block_h    = mount_length + BRACKET_WALL;
+            block_w    = slot_w + 2 * BRACKET_WALL;          // Y extent
+            block_t    = BRACKET_WALL + slot_t + stem_depth; // Z extent
+            block_h    = mount_length + BRACKET_WALL;        // X extent:
+                                                              // stop wall
+                                                              // (inner) +
+                                                              // slide length
 
             // The ring is a hollow annulus — its solid material sits far
             // out at radius ~outer_od/2, nowhere near the shared central
-            // axis. The mount sticks out from the ring's OUTER surface
-            // (like a tab on the rim, opening away from the ring), at the
-            // same Z-height as the ring band itself rather than perched
-            // on top of it — overlapping only slightly INTO the wall
-            // (MOUNT_OVERLAP) for a solid fused join, with the rest
-            // projecting outward into open space. Offset 90 deg from the
-            // outer_bracket's own pivot-hole axis (Y) so it lands on
-            // solid material, clear of the holes.
+            // axis. The mount projects outward from the ring's OUTER
+            // surface (X = inner stop wall, fused into the ring with a
+            // small overlap; X = block_h is the outer opening tip), at
+            // the ring's own Z-height, offset from the outer_bracket's
+            // own pivot-hole axis (Y) so it lands on solid material.
             MOUNT_OVERLAP = 2;
-            mount_radius  = outer_od / 2 + block_t / 2 - MOUNT_OVERLAP;
-            translate([mount_radius, 0, 0])
-                rotate([0, 0, 90])
-                translate([-block_w / 2, -block_t / 2,
-                           pivot_z - block_h / 2])
-                    difference() {{
-                        cube([block_w, block_t, block_h]);
-                        // T crossbar: the tab channel — shallow, stops
-                        // where the stem begins, leaving solid shoulders
-                        // either side of the (narrower) stem behind it.
-                        translate([BRACKET_WALL, BRACKET_WALL, -0.5])
-                            cube([slot_w, slot_t, block_h + 1]);
-                        // T stem: the bridge channel, centred in X,
-                        // picking up exactly where the tab channel ends
-                        // and running through to the back (open). (This
-                        // block's local origin is a CORNER, not its
-                        // centre — block_w/2 is the true centre line.)
-                        translate([block_w / 2 - stem_w / 2,
-                                   BRACKET_WALL + slot_t - 0.2, -0.5])
-                            cube([stem_w, stem_depth + 1, block_h + 1]);
-                        // friction rib: a shallow bump on the FRONT wall,
-                        // partway down, that the tab must press past.
-                        translate([block_w / 2, BRACKET_WALL + 0.6,
-                                   pivot_z - block_h / 2
-                                   + block_h - mount_length * 0.4])
-                            rotate([90, 0, 0])
-                                cylinder(d = 2.4, h = 1.2, $fn = 16);
-                    }}
+            mount_inner_x = outer_od / 2 - MOUNT_OVERLAP;
+            translate([mount_inner_x, -block_w / 2, pivot_z - block_t / 2])
+                difference() {{
+                    cube([block_h, block_w, block_t]);
+                    // T crossbar: the tab channel — runs the tab's full
+                    // travel, from just past the inner stop wall (leaving
+                    // it solid, so the tab has something to seat against)
+                    // out through the opening tip (slightly overcut for a
+                    // clean through-cut there).
+                    translate([BRACKET_WALL, (block_w - slot_w) / 2,
+                               BRACKET_WALL])
+                        cube([mount_length + 1, slot_w, slot_t]);
+                    // T stem: the bridge channel, narrower, centred in Y,
+                    // picking up where the tab channel ends in Z — same
+                    // X span as the tab channel.
+                    translate([BRACKET_WALL, (block_w - stem_w) / 2,
+                               BRACKET_WALL + slot_t - 0.2])
+                        cube([mount_length + 1, stem_w, stem_depth + 1]);
+                    // friction rib: a shallow ridge across the channel
+                    // width, partway along the slide, that the tab must
+                    // press past.
+                    translate([BRACKET_WALL + mount_length * 0.6,
+                               block_w / 2, BRACKET_WALL + 0.6])
+                        rotate([90, 0, 0])
+                            cylinder(d = 2.4, h = 1.2, $fn = 16);
+                }}
         }}
 
         // ---- Assembly: three parts laid side by side (not pinned
