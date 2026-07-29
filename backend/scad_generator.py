@@ -1401,9 +1401,7 @@ def build_cup_holder_script(
             // own pivot-hole axis (Y) so it lands on solid material.
             MOUNT_OVERLAP = 2;
             mount_inner_x = outer_od / 2 - MOUNT_OVERLAP;
-            translate([mount_inner_x, 0, pivot_z])
-                rotate([90, 0, 0])
-                translate([0, -block_w / 2, -block_t / 2])
+            translate([mount_inner_x, -block_w / 2, pivot_z - block_t / 2])
                 difference() {{
                     cube([block_h, block_w, block_t]);
                     // T crossbar: the tab channel — runs the tab's full
