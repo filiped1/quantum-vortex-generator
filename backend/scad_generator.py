@@ -1383,31 +1383,43 @@ def build_cup_holder_script(
             block_t    = BRACKET_WALL + slot_t + stem_depth;
             block_h    = mount_length + BRACKET_WALL;
 
-            translate([-block_w / 2, -block_t / 2,
-                       pivot_z + outer_od / 2 - 1])
-                difference() {{
-                    cube([block_w, block_t, block_h]);
-                    // T crossbar: the tab channel — shallow, stops where
-                    // the stem begins, leaving solid shoulders either
-                    // side of the (narrower) stem behind it.
-                    translate([BRACKET_WALL, BRACKET_WALL, -0.5])
-                        cube([slot_w, slot_t, block_h + 1]);
-                    // T stem: the bridge channel, centred in X, picking up
-                    // exactly where the tab channel ends and running
-                    // through to the back (open). (This block's local
-                    // origin is a CORNER, not its centre — block_w/2 is
-                    // the true centre line.)
-                    translate([block_w / 2 - stem_w / 2,
-                               BRACKET_WALL + slot_t - 0.2, -0.5])
-                        cube([stem_w, stem_depth + 1, block_h + 1]);
-                    // friction rib: a shallow bump on the FRONT wall,
-                    // partway down, that the tab must press past.
-                    translate([block_w / 2, BRACKET_WALL + 0.6,
-                               pivot_z + outer_od / 2 - 1
-                               + block_h - mount_length * 0.4])
-                        rotate([90, 0, 0])
-                            cylinder(d = 2.4, h = 1.2, $fn = 16);
-                }}
+            // The ring is a hollow annulus — its solid material sits far
+            // out at radius ~outer_od/2, nowhere near the shared central
+            // axis. A block merely centred on that axis floats in the
+            // ring's own bore, touching nothing. Anchor it instead at the
+            // ring wall's MID-RADIUS (straddling both faces of the wall
+            // for a solid overlap), rotated so it sits like a tab on the
+            // rim rather than a roof over the hole — offset 90 deg from
+            // the outer_bracket's own pivot-hole axis (Y) so it lands on
+            // solid material, clear of the holes.
+            mount_radius = (outer_id + outer_od) / 4;
+            translate([mount_radius, 0, 0])
+                rotate([0, 0, 90])
+                translate([-block_w / 2, -block_t / 2,
+                           pivot_z + BAND_HEIGHT_2 / 2 - 1])
+                    difference() {{
+                        cube([block_w, block_t, block_h]);
+                        // T crossbar: the tab channel — shallow, stops
+                        // where the stem begins, leaving solid shoulders
+                        // either side of the (narrower) stem behind it.
+                        translate([BRACKET_WALL, BRACKET_WALL, -0.5])
+                            cube([slot_w, slot_t, block_h + 1]);
+                        // T stem: the bridge channel, centred in X,
+                        // picking up exactly where the tab channel ends
+                        // and running through to the back (open). (This
+                        // block's local origin is a CORNER, not its
+                        // centre — block_w/2 is the true centre line.)
+                        translate([block_w / 2 - stem_w / 2,
+                                   BRACKET_WALL + slot_t - 0.2, -0.5])
+                            cube([stem_w, stem_depth + 1, block_h + 1]);
+                        // friction rib: a shallow bump on the FRONT wall,
+                        // partway down, that the tab must press past.
+                        translate([block_w / 2, BRACKET_WALL + 0.6,
+                                   pivot_z + BAND_HEIGHT_2 / 2 - 1
+                                   + block_h - mount_length * 0.4])
+                            rotate([90, 0, 0])
+                                cylinder(d = 2.4, h = 1.2, $fn = 16);
+                    }}
         }}
 
         // ---- Assembly: three parts laid side by side (not pinned
