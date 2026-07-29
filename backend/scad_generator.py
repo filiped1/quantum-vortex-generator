@@ -1385,18 +1385,20 @@ def build_cup_holder_script(
 
             // The ring is a hollow annulus — its solid material sits far
             // out at radius ~outer_od/2, nowhere near the shared central
-            // axis. A block merely centred on that axis floats in the
-            // ring's own bore, touching nothing. Anchor it instead at the
-            // ring wall's MID-RADIUS (straddling both faces of the wall
-            // for a solid overlap), rotated so it sits like a tab on the
-            // rim rather than a roof over the hole — offset 90 deg from
-            // the outer_bracket's own pivot-hole axis (Y) so it lands on
+            // axis. The mount sticks out from the ring's OUTER surface
+            // (like a tab on the rim, opening away from the ring), at the
+            // same Z-height as the ring band itself rather than perched
+            // on top of it — overlapping only slightly INTO the wall
+            // (MOUNT_OVERLAP) for a solid fused join, with the rest
+            // projecting outward into open space. Offset 90 deg from the
+            // outer_bracket's own pivot-hole axis (Y) so it lands on
             // solid material, clear of the holes.
-            mount_radius = (outer_id + outer_od) / 4;
+            MOUNT_OVERLAP = 2;
+            mount_radius  = outer_od / 2 + block_t / 2 - MOUNT_OVERLAP;
             translate([mount_radius, 0, 0])
                 rotate([0, 0, 90])
                 translate([-block_w / 2, -block_t / 2,
-                           pivot_z + BAND_HEIGHT_2 / 2 - 1])
+                           pivot_z - block_h / 2])
                     difference() {{
                         cube([block_w, block_t, block_h]);
                         // T crossbar: the tab channel — shallow, stops
@@ -1415,7 +1417,7 @@ def build_cup_holder_script(
                         // friction rib: a shallow bump on the FRONT wall,
                         // partway down, that the tab must press past.
                         translate([block_w / 2, BRACKET_WALL + 0.6,
-                                   pivot_z + BAND_HEIGHT_2 / 2 - 1
+                                   pivot_z - block_h / 2
                                    + block_h - mount_length * 0.4])
                             rotate([90, 0, 0])
                                 cylinder(d = 2.4, h = 1.2, $fn = 16);
