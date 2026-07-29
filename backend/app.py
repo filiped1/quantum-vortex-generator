@@ -140,6 +140,10 @@ class GenerateParams(BaseModel):
     mount_thickness: float = Field(default=2, ge=1, le=8)
     mount_length: float = Field(default=33, ge=10, le=80)
     mount_standoff: float = Field(default=5, ge=0, le=20)
+    # live toggle for which radial end holds the stem vs the front wall —
+    # exposed because getting this right from a text description alone
+    # has proven unreliable; the user can just try both in the viewer
+    mount_flip: bool = False
 
 
 def find_openscad() -> str:
@@ -262,6 +266,7 @@ def generate(params: GenerateParams) -> FileResponse:
             mount_thickness=params.mount_thickness,
             mount_length=params.mount_length,
             mount_standoff=params.mount_standoff,
+            mount_flip=params.mount_flip,
         )
         filename = "gimbal_cup_holder.stl"
     else:

@@ -1232,6 +1232,7 @@ def build_cup_holder_script(
     mount_thickness: float,
     mount_length: float,
     mount_standoff: float,
+    mount_flip: bool = False,
 ) -> str:
     """GIMBALLED STROLLER CUP HOLDER — a 2-axis passive gimbal (cup pinned
     to a middle ring on one horizontal axis, middle ring pinned to an outer
@@ -1403,29 +1404,36 @@ def build_cup_holder_script(
             // solid material.
             MOUNT_OVERLAP = 2;
             mount_inner_x = outer_od / 2 - MOUNT_OVERLAP;
+            // MOUNT_FLIP swaps which radial end (X) holds the stem vs the
+            // front wall — a live toggle instead of another guess, since
+            // "which way the channel faces" has been unreliable to judge
+            // from renders alone. 0 = stem nearest the ring, front wall
+            // outermost (current default); 1 = mirrored.
+            MOUNT_FLIP = {int(mount_flip)};
+            channel_x0 = MOUNT_FLIP ? BRACKET_WALL : stem_depth;
+            stem_x0    = MOUNT_FLIP ? (BRACKET_WALL + slot_t - 0.2) : -0.5;
+            stem_over  = MOUNT_FLIP ? 0.5 : 0.7;
             translate([mount_inner_x, -block_w / 2, pivot_z - block_h / 2])
                 difference() {{
                     cube([block_t, block_w, block_h]);
-                    // T crossbar: the tab channel, just inside the thin
-                    // OUTER front wall (X = block_t - BRACKET_WALL -
-                    // slot_t, i.e. right after the stem region) — runs
-                    // the tab's full vertical travel, from just past a
-                    // bottom stop wall out through the top opening
-                    // (slightly overcut for a clean through-cut there).
-                    translate([stem_depth, (block_w - slot_w) / 2,
+                    // T crossbar: the tab channel — runs the tab's full
+                    // vertical travel, from just past a bottom stop wall
+                    // out through the top opening (slightly overcut for a
+                    // clean through-cut there).
+                    translate([channel_x0, (block_w - slot_w) / 2,
                                BRACKET_WALL])
                         cube([slot_t, slot_w, mount_length + 1]);
                     // T stem: the bridge channel, narrower, centred in Y,
-                    // innermost (closest to the ring), same Z span as the
-                    // tab channel, overlapping 0.2mm into it for a clean
-                    // union of the two cuts.
-                    translate([-0.5, (block_w - stem_w) / 2, BRACKET_WALL])
-                        cube([stem_depth + 0.7, stem_w, mount_length + 1]);
+                    // same Z span as the tab channel, overlapping 0.2mm
+                    // into it for a clean union of the two cuts.
+                    translate([stem_x0, (block_w - stem_w) / 2, BRACKET_WALL])
+                        cube([stem_depth + stem_over, stem_w, mount_length + 1]);
                     // friction rib: a shallow ridge across the channel
                     // width, partway up the slide, on the inner face of
                     // the thin front wall, that the tab must press past.
-                    translate([block_t - BRACKET_WALL - 0.6, block_w / 2,
-                               BRACKET_WALL + mount_length * 0.6])
+                    translate([MOUNT_FLIP ? BRACKET_WALL + 0.6
+                                          : block_t - BRACKET_WALL - 0.6,
+                               block_w / 2, BRACKET_WALL + mount_length * 0.6])
                         rotate([90, 0, 0])
                             cylinder(d = 2.4, h = 1.2, $fn = 16);
                 }}

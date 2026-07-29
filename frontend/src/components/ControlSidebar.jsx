@@ -99,6 +99,23 @@ function CupHolderControls({ params, set }) {
         step={0.5}
         onChange={set("mount_standoff")}
       />
+      <label className="flex cursor-pointer items-start gap-2.5 border-t border-[var(--line)] pt-4">
+        <input
+          type="checkbox"
+          checked={params.mount_flip}
+          onChange={(e) => set("mount_flip")(e.target.checked)}
+          className="mt-0.5 h-3.5 w-3.5 cursor-pointer accent-[var(--accent)]"
+        />
+        <span>
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink)]">
+            Flip mount channel
+          </span>
+          <span className="mt-0.5 block text-[10px] leading-snug text-[var(--ink-dim)] opacity-70">
+            Swaps which radial side holds the bridge stem vs. the front
+            wall. Try both and see which matches your stroller.
+          </span>
+        </span>
+      </label>
       <p className="text-[10px] leading-snug text-[var(--ink-dim)] opacity-70">
         Prints as 3 separate parts — cup, middle ring, outer bracket — that
         friction-fit assemble by hand into a 2-axis gimbal (like a ship's

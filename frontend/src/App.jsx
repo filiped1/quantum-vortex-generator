@@ -96,6 +96,7 @@ const DEFAULT_PARAMS = {
     mount_thickness: 2,
     mount_length: 33,
     mount_standoff: 5,
+    mount_flip: false,
   },
 };
 
